@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kaká - Beleza em Domicílio</title>
+
+    <!-- Configurações PWA para Telemóvel (Android e iOS) -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#db2777">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kaká Beleza">
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/db2777/ffffff?text=KB">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fdf2f8',
+                            100: '#fce7f3',
+                            200: '#fbcfe8',
+                            500: '#ec4899',
+                            600: '#db2777',
+                            700: '#be185d',
+                            900: '#831843',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24">
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] hidden items-center gap-2 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toast-msg">Ação concluída!</span>
+    </div>
+
+    <!-- Container Principal Responsivo -->
+    <div class="max-w-4xl mx-auto min-h-screen bg-slate-50 shadow-xl relative flex flex-col">
+
+        <!-- Cabeçalho Superior -->
+        <header class="bg-gradient-to-br from-brand-600 via-brand-700 to-rose-800 text-white pt-6 pb-8 px-5 rounded-b-3xl shadow-md">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <span class="text-xs uppercase tracking-wider text-brand-200 font-semibold">Gestão Domiciliar</span>
+                    <h1 class="font-display text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                        Kaká Beleza ✨
+                    </h1>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- Botão Instalar App no Telemóvel (aparece quando disponível) -->
+                    <button id="btn-install-app" onclick="installPWA()" title="Instalar no Telemóvel" class="hidden bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-bold text-xs px-3 py-2.5 rounded-2xl transition items-center gap-1 shadow-sm">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Instalar</span>
+                    </button>
+                    <button onclick="toggleHeaderSummary()" id="btn-toggle-finance" title="Mostrar/Ocultar Resumo" class="bg-white/15 hover:bg-white/25 text-white p-2.5 rounded-2xl transition">
+                        <i data-lucide="eye" id="icon-toggle-finance" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openNewClientModal()" class="bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm px-3 py-2.5 rounded-2xl transition flex items-center gap-1.5">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Nova Cliente</span>
+                    </button>
+                    <button onclick="openNewAppointmentModal()" class="bg-white text-brand-700 hover:bg-brand-50 active:scale-95 transition-all font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-sm flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                        Agendar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner de Lembrete do Próximo Atendimento -->
+            <div id="next-reminder-banner" class="hidden bg-white/20 backdrop-blur-md border border-white/30 p-3 rounded-2xl flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shrink-0">
+                        <i data-lucide="bell-ring" class="w-4 h-4 stroke-[2.5]"></i>
+                    </div>
+                    <div class="truncate">
+                        <span class="text-[10px] uppercase font-bold tracking-wider text-amber-200 block">Próximo Lembrete</span>
+                        <p id="next-reminder-text" class="text-xs font-bold text-white truncate">Hoje às 14:00 • Cliente</p>
+                    </div>
+                </div>
+                <button onclick="switchTab('agenda')" class="text-[11px] font-bold bg-white text-brand-700 px-2.5 py-1.5 rounded-xl shrink-0">
+                    Ver
+                </button>
+            </div>
+
+            <!-- Cards de Resumo Financeiro (Ocultos por padrão) -->
+            <div id="header-finance-cards" class="hidden grid grid-cols-2 gap-3 mt-3">
+                <div class="bg-white/15 backdrop-blur-md border border-white/20 p-3.5 rounded-2xl">
+                    <div class="flex items-center gap-1.5 text-brand-100 text-xs font-medium mb-1">
+                        <i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-300"></i>
+                        Já Recebido
+                    </div>
+                    <p id="stat-received" class="font-display text-xl font-bold text-white">R$ 0,00</p>
+                </div>
+                <div onclick="switchTab('pendencias')" class="bg-white/15 backdrop-blur-md border border-white/20 p-3.5 rounded-2xl cursor-pointer hover:bg-white/20 transition">
+                    <div class="flex items-center justify-between text-brand-100 text-xs font-medium mb-1">
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-300"></i>
+                            A Receber
+                        </span>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/70"></i>
+                    </div>
+                    <p id="stat-pending" class="font-display text-xl font-bold text-amber-200">R$ 0,00</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Barra de Navegação em Abas -->
+        <nav class="px-4 -mt-4 z-10">
+            <div class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100 grid grid-cols-4 gap-1">
+                <button onclick="switchTab('agenda')" id="tab-agenda" class="tab-btn py-2.5 px-1 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 bg-brand-50 text-brand-700 relative">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                    Agenda
+                    <span id="badge-upcoming" class="hidden bg-brand-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('pendencias')" id="tab-pendencias" class="tab-btn py-2.5 px-1 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1 relative">
+                    <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                    Dívidas
+                    <span id="badge-debtors" class="hidden bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('relatorio')" id="tab-relatorio" class="tab-btn py-2.5 px-1 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                    Mês
+                </button>
+                <button onclick="switchTab('clientes')" id="tab-clientes" class="tab-btn py-2.5 px-1 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1">
+                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    Clientes
+                </button>
+            </div>
+        </nav>
+
+        <!-- Conteúdo Dinâmico -->
+        <main class="flex-1 px-4 pt-5 space-y-4">
+            <!-- ABA 1: AGENDA E ATENDIMENTOS -->
+            <section id="view-agenda" class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btn-back-agenda" onclick="setAgendaFilter('all')" class="hidden bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 shadow-xs shrink-0 transition">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        Voltar
+                    </button>
+                    <div class="flex-1 flex bg-slate-200/70 p-1 rounded-xl">
+                        <button onclick="setAgendaFilter('all')" id="filter-all" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-800 shadow-xs transition">
+                            Todos
+                        </button>
+                        <button onclick="setAgendaFilter('scheduled')" id="filter-scheduled" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 transition">
+                            Agendados
+                        </button>
+                        <button onclick="setAgendaFilter('done')" id="filter-done" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 transition">
+                            Realizados
+                        </button>
+                    </div>
+                </div>
+
+                <div id="agenda-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Renderizado via JS -->
+                </div>
+            </section>
+
+            <!-- ABA 2: PAINEL DE DÍVIDAS E ABATIMENTOS -->
+            <section id="view-pendencias" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <button onclick="goBackTab()" class="bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4 text-brand-600"></i>
+                        Voltar
+                    </button>
+                    <button onclick="openManualDebtModal()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Lançar Pendência
+                    </button>
+                </div>
+                <div class="bg-amber-50 border border-amber-200/80 p-3.5 rounded-2xl flex items-start gap-3">
+                    <i data-lucide="info" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                    <p class="text-xs text-amber-900 leading-relaxed">
+                        Sempre que uma cliente pagar menos que o total, o restante entra aqui automaticamente. Você também pode usar <strong>Lançar Pendência</strong> para anotar um saldo avulso.
+                    </p>
+                </div>
+                <div id="pendencias-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Renderizado via JS -->
+                </div>
+            </section>
+
+            <!-- ABA 3: RELATÓRIO DE FATURAMENTO MENSAL -->
+            <section id="view-relatorio" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <button onclick="goBackTab()" class="bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4 text-brand-600"></i>
+                        Voltar
+                    </button>
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Faturamento Mensal</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Período do Relatório</span>
+                        <h3 class="font-display font-bold text-slate-800 text-base">Faturamento Mensal</h3>
+                    </div>
+                    <input type="month" id="report-month-picker" onchange="renderRelatorio()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <!-- Resumo Principal do Mês -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-emerald-50 border border-emerald-200/80 p-4 rounded-2xl">
+                        <span class="text-[11px] font-bold uppercase text-emerald-700 block mb-1">Entrou no Caixa</span>
+                        <p id="rep-received" class="font-display text-xl font-extrabold text-emerald-800">R$ 0,00</p>
+                        <span class="text-[11px] text-emerald-600 mt-1 block">Dinheiro efetivo recebido</span>
+                    </div>
+                    <div class="bg-white border border-slate-200/80 p-4 rounded-2xl">
+                        <span class="text-[11px] font-bold uppercase text-slate-500 block mb-1">Total Produzido</span>
+                        <p id="rep-produced" class="font-display text-xl font-extrabold text-slate-800">R$ 0,00</p>
+                        <span id="rep-count" class="text-[11px] text-slate-400 mt-1 block">0 atendimentos</span>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200/80 p-3.5 rounded-2xl flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+                        <span class="text-xs font-bold text-amber-900">Ficou pendente neste mês:</span>
+                    </div>
+                    <span id="rep-pending" class="font-display font-extrabold text-sm text-amber-700">R$ 0,00</span>
+                </div>
+
+                <!-- Entradas por Forma de Pagamento -->
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 space-y-3">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Entradas por Forma de Pagamento</h4>
+                    <div id="rep-methods-list" class="space-y-2.5">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+
+                <!-- Extrato de Entradas do Mês -->
+                <div class="space-y-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Detalhamento de Entradas</h4>
+                    <div id="rep-entries-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 4: CADASTRO E HISTÓRICO DE CLIENTES -->
+            <section id="view-clientes" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <button onclick="goBackTab()" class="bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4 text-brand-600"></i>
+                        Voltar
+                    </button>
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Base de Clientes</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                        <input type="text" id="search-client" oninput="renderAll()" placeholder="Buscar cliente por nome ou telefone..." class="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <button onclick="openNewClientModal()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-bold text-xs px-4 py-2.5 rounded-2xl shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        Cadastrar Nova Cliente
+                    </button>
+                </div>
+                <div id="clientes-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Renderizado via JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- Botão Flutuante Inferior -->
+        <div class="fixed bottom-5 left-0 right-0 max-w-4xl mx-auto px-4 pointer-events-none flex justify-end gap-2">
+            <button onclick="openNewClientModal()" class="pointer-events-auto bg-white text-brand-700 border border-brand-200 hover:bg-brand-50 active:scale-95 p-3.5 rounded-full shadow-lg transition-all flex items-center gap-1.5 font-semibold text-xs sm:hidden">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Cliente</span>
+            </button>
+            <button onclick="openNewAppointmentModal()" class="pointer-events-auto bg-brand-600 hover:bg-brand-700 active:scale-95 text-white p-3.5 sm:p-4 rounded-full shadow-lg shadow-brand-600/30 transition-all flex items-center gap-2 font-semibold text-xs sm:text-sm">
+                <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                <span>Novo Agendamento</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 0: CADASTRAR NOVA CLIENTE                                       -->
+    <!-- ===================================================================== -->
+    <div id="modal-client" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-brand-600">Base de Clientes</span>
+                    <h3 class="font-display font-bold text-lg text-slate-800">Cadastrar Nova Cliente</h3>
+                </div>
+                <button onclick="closeModal('modal-client')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="form-new-client" onsubmit="saveNewClient(event)" class="space-y-4 mt-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Nome Completo *</label>
+                    <input type="text" id="cli-name" required placeholder="Ex: Camila Ferreira" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">WhatsApp / Telefone</label>
+                    <input type="tel" id="cli-phone" placeholder="Ex: (31) 99876-5432" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Endereço Domiciliar</label>
+                    <input type="text" id="cli-address" placeholder="Ex: Rua das Acácias, 45 - Bairro Serra" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Preferências / Observações</label>
+                    <input type="text" id="cli-notes" placeholder="Ex: Alergia a amônia, gosta de escova modelada" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 rounded-2xl text-xs transition">
+                        Salvar Cliente
+                    </button>
+                    <button type="button" onclick="saveClientAndSchedule()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-2xl shadow-md text-xs transition flex items-center justify-center gap-1">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                        Salvar e Agendar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: NOVO AGENDAMENTO / ATENDIMENTO                               -->
+    <!-- ===================================================================== -->
+    <div id="modal-new" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="font-display font-bold text-lg text-slate-800">Agendar / Registrar</h3>
+                <button onclick="closeModal('modal-new')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="form-appointment" onsubmit="saveAppointment(event)" class="space-y-4 mt-4">
+                <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="app-status" value="scheduled" checked onchange="toggleStatusMode()" class="peer sr-only">
+                        <div class="text-center py-2 px-2 rounded-xl text-xs font-bold text-slate-500 peer-checked:bg-white peer-checked:text-brand-700 peer-checked:shadow-xs transition">
+                            ⏰ Agendar (Lembrete)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="app-status" value="done" onchange="toggleStatusMode()" class="peer sr-only">
+                        <div class="text-center py-2 px-2 rounded-xl text-xs font-bold text-slate-500 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:shadow-xs transition">
+                            ✅ Já Realizado
+                        </div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Nome da Cliente *</label>
+                    <input type="text" id="inp-client" list="existing-clients" oninput="onClientInputChange(this.value)" required placeholder="Ex: Mariana Silva" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <datalist id="existing-clients"></datalist>
+
+                    <div id="existing-debt-alert" class="hidden mt-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="text-xs text-amber-900">
+                            <span class="font-bold">Saldo anterior pendente:</span>
+                            <span id="existing-debt-val" class="font-extrabold text-amber-700 ml-1">R$ 0,00</span>
+                        </div>
+                        <label class="flex items-center gap-1.5 text-xs font-bold text-amber-800 cursor-pointer">
+                            <input type="checkbox" id="inp-include-old-debt" onchange="recalculateTotals()" class="rounded text-brand-600 focus:ring-brand-500 w-4 h-4">
+                            Somar na conta
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Data *</label>
+                        <input type="date" id="inp-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Horário *</label>
+                        <input type="time" id="inp-time" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Endereço / Local (Domicílio)</label>
+                    <input type="text" id="inp-address" placeholder="Ex: Rua das Flores, 120 - Apt 302" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Serviços Combinados *</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <button type="button" onclick="addServiceTag('Escova')" class="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium px-2.5 py-1 rounded-lg transition">+ Escova</button>
+                        <button type="button" onclick="addServiceTag('Pé e Mão')" class="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium px-2.5 py-1 rounded-lg transition">+ Pé e Mão</button>
+                        <button type="button" onclick="addServiceTag('Progressiva')" class="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium px-2.5 py-1 rounded-lg transition">+ Progressiva</button>
+                        <button type="button" onclick="addServiceTag('Coloração')" class="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium px-2.5 py-1 rounded-lg transition">+ Coloração</button>
+                        <button type="button" onclick="addServiceTag('Taxa Deslocamento')" class="text-xs bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium px-2.5 py-1 rounded-lg transition">+ Deslocamento</button>
+                    </div>
+                    <input type="text" id="inp-services" required placeholder="Descreva o que será feito..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Valor Combinado (R$)</label>
+                            <input type="number" step="0.01" min="0" id="inp-total" oninput="recalculateTotals()" placeholder="0,00" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div id="paid-field-wrapper">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-xs font-bold text-emerald-700">Pago Agora (R$)</label>
+                                <button type="button" onclick="setZeroPaidNew()" class="text-[10px] font-bold text-amber-700 hover:underline">Devendo tudo</button>
+                            </div>
+                            <input type="number" step="0.01" min="0" id="inp-paid" oninput="recalculateTotals()" placeholder="0,00" class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-base font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <div id="new-pending-banner" class="flex items-center justify-between pt-2 border-t border-slate-200/80">
+                        <span id="calc-label" class="text-xs font-semibold text-slate-500">Ficará como pendência:</span>
+                        <span id="calc-remaining" class="font-display font-extrabold text-base text-slate-800">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Forma Pgto</label>
+                        <select id="inp-method" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="Pix">Pix</option>
+                            <option value="Dinheiro">Dinheiro</option>
+                            <option value="Cartão">Cartão</option>
+                            <option value="A combinar">Vai pagar depois</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Anotação / Lembrete</label>
+                        <input type="text" id="inp-notes" placeholder="Ex: Levar secador potente" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-save-appointment" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-2xl shadow-md transition-all text-sm">
+                    Salvar Agendamento
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: CONCLUIR AGENDAMENTO E DEFINIR VALOR REAL DO DIA             -->
+    <!-- ===================================================================== -->
+    <div id="modal-complete" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-brand-600">Finalizar Atendimento</span>
+                    <h3 id="comp-client-name" class="font-display font-bold text-lg text-slate-800">Cliente</h3>
+                </div>
+                <button onclick="closeModal('modal-complete')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmCompletion(event)" class="space-y-4 mt-4">
+                <input type="hidden" id="comp-id">
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Serviços Realizados</label>
+                    <input type="text" id="comp-services" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Valor Final Cobrado (R$)</label>
+                        <input type="number" step="0.01" min="0" id="comp-total" oninput="updateCompletePreview()" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-extrabold text-slate-800">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-bold text-emerald-700">Pagou Hoje (R$)</label>
+                            <button type="button" onclick="setZeroPaidComplete()" class="text-[10px] font-bold text-amber-700 hover:underline">Nada hoje</button>
+                        </div>
+                        <input type="number" step="0.01" min="0" id="comp-paid" oninput="updateCompletePreview()" class="w-full bg-slate-50 border border-emerald-200 rounded-xl px-3 py-2.5 text-base font-extrabold text-emerald-700">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 items-center bg-amber-50/80 border border-amber-200/70 p-3 rounded-2xl">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Forma Pgto</label>
+                        <select id="comp-method" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold">
+                            <option value="Pix">Pix</option>
+                            <option value="Dinheiro">Dinheiro</option>
+                            <option value="Cartão">Cartão</option>
+                            <option value="A combinar">Vai pagar depois</option>
+                        </select>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] font-bold text-amber-800 block">Vai para Pendências:</span>
+                        <span id="comp-remaining" class="font-display font-extrabold text-base text-amber-700">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition-all text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    Concluir e Lançar no Caixa
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: ABATER VALOR / QUITAR DÍVIDA                                 -->
+    <!-- ===================================================================== -->
+    <div id="modal-abate" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Acerto de Contas</span>
+                    <h3 id="abate-client-name" class="font-display font-bold text-lg text-slate-800">Cliente</h3>
+                </div>
+                <button onclick="closeModal('modal-abate')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmAbatement(event)" class="space-y-4 mt-4">
+                <input type="hidden" id="abate-client-hidden">
+
+                <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl flex items-center justify-between">
+                    <span class="text-xs font-semibold text-amber-900">Dívida Total Atual:</span>
+                    <span id="abate-current-debt" class="font-display font-extrabold text-lg text-amber-700">R$ 0,00</span>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-xs font-bold text-slate-700 uppercase">Quanto ela pagou agora? (R$)</label>
+                        <button type="button" onclick="fillFullDebt()" class="text-xs font-bold text-brand-600 hover:underline">Quitar tudo</button>
+                    </div>
+                    <input type="number" step="0.01" min="0.01" id="abate-amount" oninput="updateAbatePreview()" required placeholder="0,00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-lg font-extrabold text-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Forma Pgto</label>
+                        <select id="abate-method" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                            <option value="Pix">Pix</option>
+                            <option value="Dinheiro">Dinheiro</option>
+                            <option value="Cartão">Cartão</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Data do Acerto</label>
+                        <input type="date" id="abate-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl flex items-center justify-between text-xs">
+                    <span class="text-slate-500 font-medium">Restará pendente após abatimento:</span>
+                    <span id="abate-remaining-preview" class="font-bold text-slate-800 text-sm">R$ 0,00</span>
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-2xl shadow-md transition-all text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    Confirmar Abatimento
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: DETALHES / HISTÓRICO DA CLIENTE                              -->
+    <!-- ===================================================================== -->
+    <div id="modal-history" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] flex flex-col animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
+                <div>
+                    <h3 id="hist-client-name" class="font-display font-bold text-lg text-slate-800">Histórico</h3>
+                    <p id="hist-client-summary" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closeModal('modal-history')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="hist-timeline" class="overflow-y-auto py-4 space-y-3 flex-1">
+                <!-- Timeline renderizada via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: LANÇAR PENDÊNCIA AVULSA PARA CLIENTE                         -->
+    <!-- ===================================================================== -->
+    <div id="modal-manual-debt" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 animate-slide-up shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Controle de Fiado</span>
+                    <h3 class="font-display font-bold text-lg text-slate-800">Adicionar Pendência</h3>
+                </div>
+                <button onclick="closeModal('modal-manual-debt')" class="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveManualDebt(event)" class="space-y-4 mt-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Nome da Cliente *</label>
+                    <input type="text" id="debt-client" list="debt-clients-list" required placeholder="Selecione ou digite o nome..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <datalist id="debt-clients-list"></datalist>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Referente a qual serviço / motivo? *</label>
+                    <input type="text" id="debt-reason" required placeholder="Ex: Diferença da escova / Saldo anterior" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-amber-700 uppercase mb-1">Valor da Pendência (R$) *</label>
+                        <input type="number" step="0.01" min="0.01" id="debt-amount" required placeholder="0,00" class="w-full bg-amber-50/60 border border-amber-200 rounded-xl px-3 py-2.5 text-base font-extrabold text-amber-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Data *</label>
+                        <input type="date" id="debt-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold py-3.5 rounded-2xl shadow-md transition-all text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                    Adicionar na Conta da Cliente
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ARMAZENAMENTO LOCAL (ZERA DADOS FICTÍCIOS E SALVA O QUE VOCÊ CADASTRAR)
+        // =========================================================================
+        const STORAGE_CLIENTS_KEY = 'kaka_salao_clients_v1';
+        const STORAGE_APPOINTMENTS_KEY = 'kaka_salao_appointments_v1';
+
+        let clientsDirectory = JSON.parse(localStorage.getItem(STORAGE_CLIENTS_KEY) || '[]');
+        let appointments = JSON.parse(localStorage.getItem(STORAGE_APPOINTMENTS_KEY) || '[]');
+
+        function persistData() {
+            localStorage.setItem(STORAGE_CLIENTS_KEY, JSON.stringify(clientsDirectory));
+            localStorage.setItem(STORAGE_APPOINTMENTS_KEY, JSON.stringify(appointments));
+        }
+
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getCurrentMonthStr() {
+            return getTodayStr().slice(0, 7);
+        }
+
+        let currentTab = 'agenda';
+        let tabHistory = ['agenda'];
+        let agendaFilter = 'all';
+        let currentClientOldDebt = 0;
+        let showHeaderFinance = false;
+        let currentAbateTotalDebt = 0;
+
+        // =========================================================================
+        // UTILITÁRIOS DE FORMATAÇÃO, CLIPBOARD E UI
+        // =========================================================================
+        function formatMoney(val) {
+            return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatDateBR(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function copyTextSafe(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Lembrete copiado! Cole no WhatsApp.');
+            } catch (e) {
+                showToast('Não foi possível copiar o texto.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // =========================================================================
+        // CONTROLE DE RESUMO OCULTO NO TOPO E NAVEGAÇÃO ENTRE ABAS
+        // =========================================================================
+        function toggleHeaderSummary() {
+            showHeaderFinance = !showHeaderFinance;
+            const box = document.getElementById('header-finance-cards');
+            const icon = document.getElementById('icon-toggle-finance');
+            if (showHeaderFinance) {
+                box.classList.remove('hidden');
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                box.classList.add('hidden');
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function switchTab(tab, isGoingBack = false) {
+            if (!isGoingBack && tab !== currentTab) {
+                tabHistory.push(tab);
+            }
+            currentTab = tab;
+            ['agenda', 'pendencias', 'relatorio', 'clientes'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    view.classList.remove('hidden');
+                    btn.className = 'tab-btn py-2.5 px-1 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 bg-brand-50 text-brand-700 relative';
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = 'tab-btn py-2.5 px-1 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-700 transition-all flex items-center justify-center gap-1 relative';
+                }
+            });
+            if (tab === 'relatorio') renderRelatorio();
+            lucide.createIcons();
+        }
+
+        function goBackTab() {
+            if (tabHistory.length > 1) {
+                tabHistory.pop();
+                const previousTab = tabHistory[tabHistory.length - 1];
+                switchTab(previousTab, true);
+            } else {
+                switchTab('agenda', true);
+            }
+        }
+
+        function toggleCardDetails(id) {
+            const el = document.getElementById(`details-${id}`);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        function setAgendaFilter(filter) {
+            agendaFilter = filter;
+            const backBtn = document.getElementById('btn-back-agenda');
+            if (backBtn) {
+                if (filter !== 'all') {
+                    backBtn.classList.remove('hidden');
+                } else {
+                    backBtn.classList.add('hidden');
+                }
+            }
+            ['all', 'scheduled', 'done'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-800 shadow-xs transition';
+                } else {
+                    btn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 transition';
+                }
+            });
+            renderAgenda();
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // RENDERIZAÇÃO GERAL DAS TELAS E MÉTRICAS
+        // =========================================================================
+        function renderAll() {
+            persistData();
+            updateClientDatalists();
+            updateTopMetrics();
+            renderAgenda();
+            renderPendencias();
+            renderClientes();
+            if (currentTab === 'relatorio') renderRelatorio();
+            lucide.createIcons();
+        }
+
+        function updateClientDatalists() {
+            const namesSet = new Set();
+            clientsDirectory.forEach(c => { if (c.name) namesSet.add(c.name.trim()); });
+            appointments.forEach(a => { if (a.client) namesSet.add(a.client.trim()); });
+            const optionsHtml = Array.from(namesSet)
+                .sort((a, b) => a.localeCompare(b))
+                .map(n => `<option value="${n.replace(/"/g, '&quot;')}">`)
+                .join('');
+            const list1 = document.getElementById('existing-clients');
+            const list2 = document.getElementById('debt-clients-list');
+            if (list1) list1.innerHTML = optionsHtml;
+            if (list2) list2.innerHTML = optionsHtml;
+        }
+
+        function updateTopMetrics() {
+            let totalReceived = 0;
+            let totalPending = 0;
+            const debtorsSet = new Set();
+            let upcomingList = [];
+
+            appointments.forEach(a => {
+                totalReceived += Number(a.paid || 0);
+                if (a.status === 'done') {
+                    const rest = Math.max(0, Number(a.total) - Number(a.paid));
+                    if (rest > 0.009) {
+                        totalPending += rest;
+                        debtorsSet.add(a.client.trim().toLowerCase());
+                    }
+                } else if (a.status === 'scheduled') {
+                    upcomingList.push(a);
+                }
+            });
+
+            document.getElementById('stat-received').textContent = formatMoney(totalReceived);
+            document.getElementById('stat-pending').textContent = formatMoney(totalPending);
+
+            const badgeDebt = document.getElementById('badge-debtors');
+            if (debtorsSet.size > 0) {
+                badgeDebt.textContent = debtorsSet.size;
+                badgeDebt.classList.remove('hidden');
+            } else {
+                badgeDebt.classList.add('hidden');
+            }
+
+            const badgeUp = document.getElementById('badge-upcoming');
+            const banner = document.getElementById('next-reminder-banner');
+            if (upcomingList.length > 0) {
+                badgeUp.textContent = upcomingList.length;
+                badgeUp.classList.remove('hidden');
+                upcomingList.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+                const next = upcomingList[0];
+                document.getElementById('next-reminder-text').textContent = `${formatDateBR(next.date)} às ${next.time} • ${next.client}`;
+                banner.classList.remove('hidden');
+            } else {
+                badgeUp.classList.add('hidden');
+                banner.classList.add('hidden');
+            }
+        }
+
+        function renderAgenda() {
+            const container = document.getElementById('agenda-list');
+            let filtered = appointments.slice();
+            if (agendaFilter !== 'all') {
+                filtered = filtered.filter(a => a.status === agendaFilter);
+            }
+
+            filtered.sort((a, b) => {
+                if (a.status !== b.status) return a.status === 'scheduled' ? -1 : 1;
+                return (b.date + b.time).localeCompare(a.date + a.time);
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 text-xs border border-slate-100">Nenhum atendimento encontrado neste filtro. Clique em <strong>Agendar</strong> para começar!</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(a => {
+                const isScheduled = a.status === 'scheduled';
+                const rest = Math.max(0, Number(a.total) - Number(a.paid));
+                let badgeHtml = '';
+                if (isScheduled) {
+                    badgeHtml = `<span class="bg-brand-100 text-brand-700 text-[10px] font-bold px-2.5 py-1 rounded-full">⏰ Agendado</span>`;
+                } else if (rest <= 0.009) {
+                    badgeHtml = `<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full">Pago</span>`;
+                } else if (a.paid > 0) {
+                    badgeHtml = `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded-full">Falta ${formatMoney(rest)}</span>`;
+                } else {
+                    badgeHtml = `<span class="bg-rose-100 text-rose-700 text-[10px] font-bold px-2.5 py-1 rounded-full">Em aberto</span>`;
+                }
+
+                return `
+                <div class="bg-white p-4 rounded-2xl shadow-xs border ${isScheduled ? 'border-brand-200' : 'border-slate-100'} transition">
+                    <div onclick="toggleCardDetails(${a.id})" class="cursor-pointer flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 mb-0.5">
+                                <span>${formatDateBR(a.date)} • ${a.time}</span>
+                            </div>
+                            <h4 class="font-display font-bold text-slate-800 text-sm truncate">${a.client}</h4>
+                            <p class="text-xs text-slate-500 truncate mt-0.5">${a.services}</p>
+                        </div>
+                        <div class="text-right shrink-0 flex flex-col items-end gap-1">
+                            ${badgeHtml}
+                            <span class="font-display font-extrabold text-sm text-slate-800">${formatMoney(a.total)}</span>
+                        </div>
+                    </div>
+
+                    <!-- Detalhes Ocultos até tocar no cartão -->
+                    <div id="details-${a.id}" class="hidden mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
+                        ${a.address ? `<p class="flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i> ${a.address}</p>` : ''}
+                        <p class="flex items-center gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i> Pago: <strong>${formatMoney(a.paid)}</strong> (${a.method})</p>
+                        ${a.notes ? `<p class="text-slate-500 italic">Obs: ${a.notes}</p>` : ''}
+                        <div class="pt-1 flex justify-end">
+                            <button onclick="deleteAppointment(${a.id})" class="text-[11px] font-semibold text-rose-600 hover:underline flex items-center gap-1">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i> Excluir registro
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ações Rápidas -->
+                    <div class="mt-3 pt-2.5 border-t border-slate-50 flex items-center justify-end gap-2">
+                        ${isScheduled ? `
+                            <button onclick="copyReminderText(${a.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                Lembrete
+                            </button>
+                            <button onclick="openCompleteModal(${a.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                Concluir
+                            </button>
+                        ` : (rest > 0.009 ? `
+                            <button onclick="openAbateModal('${a.client.replace(/'/g, "\\'")}')" class="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition">
+                                <i data-lucide="hand-coins" class="w-3.5 h-3.5"></i>
+                                Abater / Receber
+                            </button>
+                        ` : `
+                            <button onclick="openClientHistory('${a.client.replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-brand-600 text-[11px] font-semibold px-2 py-1">
+                                Ver histórico
+                            </button>
+                        `)}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderPendencias() {
+            const container = document.getElementById('pendencias-list');
+            const map = {};
+
+            appointments.forEach(a => {
+                if (a.status !== 'done') return;
+                const rest = Math.max(0, Number(a.total) - Number(a.paid));
+                if (rest > 0.009) {
+                    const key = a.client.trim();
+                    if (!map[key]) map[key] = { client: key, totalDebt: 0, items: [] };
+                    map[key].totalDebt += rest;
+                    map[key].items.push(a);
+                }
+            });
+
+            const debtors = Object.values(map).sort((a, b) => b.totalDebt - a.totalDebt);
+            if (debtors.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 text-xs border border-slate-100">Nenhuma cliente com saldo pendente! 🎉</div>`;
+                return;
+            }
+
+            container.innerHTML = debtors.map(d => `
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-amber-200/80 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h4 class="font-display font-bold text-slate-800 text-base">${d.client}</h4>
+                            <p class="text-xs text-slate-500">${d.items.length} atendimento(s) em aberto</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-bold uppercase text-amber-600 block">Deve Total</span>
+                            <span class="font-display font-extrabold text-lg text-amber-700">${formatMoney(d.totalDebt)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <button onclick="openClientHistory('${d.client.replace(/'/g, "\\'")}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 rounded-xl transition">
+                            Extrato
+                        </button>
+                        <button onclick="openAbateModal('${d.client.replace(/'/g, "\\'")}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="hand-coins" class="w-4 h-4"></i>
+                            Abater / Receber
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderRelatorio() {
+            const picker = document.getElementById('report-month-picker');
+            if (!picker.value) {
+                picker.value = getCurrentMonthStr();
+            }
+            const month = picker.value;
+
+            let receivedMonth = 0;
+            let producedMonth = 0;
+            let pendingMonth = 0;
+            let countMonth = 0;
+            const byMethod = { Pix: 0, Dinheiro: 0, Cartão: 0 };
+            const entries = [];
+
+            appointments.forEach(a => {
+                if (a.status === 'done' && a.date.startsWith(month)) {
+                    producedMonth += Number(a.total || 0);
+                    pendingMonth += Math.max(0, Number(a.total) - Number(a.paid));
+                    countMonth++;
+                }
+
+                if (a.paymentsLog && a.paymentsLog.length > 0) {
+                    a.paymentsLog.forEach(p => {
+                        if (p.date.startsWith(month)) {
+                            receivedMonth += Number(p.amount || 0);
+                            const m = byMethod[p.method] !== undefined ? p.method : 'Pix';
+                            byMethod[m] += Number(p.amount || 0);
+                            entries.push({ date: p.date, client: a.client, amount: p.amount, method: p.method, note: p.note });
+                        }
+                    });
+                } else if (a.status === 'done' && a.date.startsWith(month) && Number(a.paid) > 0) {
+                    receivedMonth += Number(a.paid);
+                    const m = byMethod[a.method] !== undefined ? a.method : 'Pix';
+                    byMethod[m] += Number(a.paid);
+                    entries.push({ date: a.date, client: a.client, amount: a.paid, method: a.method, note: a.services });
+                }
+            });
+
+            document.getElementById('rep-received').textContent = formatMoney(receivedMonth);
+            document.getElementById('rep-produced').textContent = formatMoney(producedMonth);
+            document.getElementById('rep-count').textContent = `${countMonth} atendimento(s) concluído(s)`;
+            document.getElementById('rep-pending').textContent = formatMoney(pendingMonth);
+
+            document.getElementById('rep-methods-list').innerHTML = Object.entries(byMethod).map(([method, val]) => {
+                const pct = receivedMonth > 0 ? Math.round((val / receivedMonth) * 100) : 0;
+                return `
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-1">
+                        <span class="text-slate-700">${method}</span>
+                        <span class="text-slate-800">${formatMoney(val)} (${pct}%)</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div class="bg-brand-600 h-full rounded-full" style="width: ${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            entries.sort((a, b) => b.date.localeCompare(a.date));
+            const entriesEl = document.getElementById('rep-entries-list');
+            if (entries.length === 0) {
+                entriesEl.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-slate-400 text-xs">Nenhuma entrada registrada neste mês.</div>`;
+                return;
+            }
+
+            entriesEl.innerHTML = entries.map(e => `
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-100 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold text-slate-400">${formatDateBR(e.date)} • ${e.method}</span>
+                        <h5 class="font-bold text-xs text-slate-800 truncate">${e.client}</h5>
+                        <p class="text-[11px] text-slate-500 truncate">${e.note || 'Pagamento'}</p>
+                    </div>
+                    <span class="font-display font-extrabold text-sm text-emerald-600 shrink-0">+ ${formatMoney(e.amount)}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderClientes() {
+            const container = document.getElementById('clientes-list');
+            const query = (document.getElementById('search-client')?.value || '').trim().toLowerCase();
+
+            // Une clientes do cadastro direto e clientes que já têm atendimentos
+            const clientMap = {};
+            clientsDirectory.forEach(c => {
+                const key = c.name.trim().toLowerCase();
+                clientMap[key] = {
+                    name: c.name.trim(),
+                    phone: c.phone || '',
+                    address: c.address || '',
+                    notes: c.notes || '',
+                    totalSpent: 0,
+                    totalDebt: 0,
+                    visits: 0
+                };
+            });
+
+            appointments.forEach(a => {
+                const key = a.client.trim().toLowerCase();
+                if (!clientMap[key]) {
+                    clientMap[key] = {
+                        name: a.client.trim(),
+                        phone: '',
+                        address: a.address || '',
+                        notes: '',
+                        totalSpent: 0,
+                        totalDebt: 0,
+                        visits: 0
+                    };
+                }
+                if (!clientMap[key].address && a.address) {
+                    clientMap[key].address = a.address;
+                }
+                if (a.status === 'done') {
+                    clientMap[key].visits += 1;
+                    clientMap[key].totalSpent += Number(a.paid || 0);
+                    clientMap[key].totalDebt += Math.max(0, Number(a.total) - Number(a.paid));
+                }
+            });
+
+            let list = Object.values(clientMap).sort((a, b) => a.name.localeCompare(b.name));
+            if (query) {
+                list = list.filter(c => c.name.toLowerCase().includes(query) || c.phone.toLowerCase().includes(query));
+            }
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 text-xs border border-slate-100">Nenhuma cliente cadastrada ainda.</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(c => {
+                const cleanPhone = c.phone.replace(/\D/g, '');
+                const waUrl = cleanPhone ? `https://wa.me/55${cleanPhone}` : '';
+                return `
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <h4 class="font-display font-bold text-slate-800 text-sm truncate">${c.name}</h4>
+                            ${c.phone ? `<p class="text-xs text-slate-500 mt-0.5">${c.phone}</p>` : ''}
+                            ${c.address ? `<p class="text-[11px] text-slate-400 truncate mt-0.5"><i data-lucide="map-pin" class="w-3 h-3 inline text-brand-500"></i> ${c.address}</p>` : ''}
+                            ${c.notes ? `<p class="text-[11px] text-slate-500 italic mt-1">"${c.notes}"</p>` : ''}
+                        </div>
+                        <div class="text-right shrink-0">
+                            ${c.totalDebt > 0.009
+                                ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full block">Deve ${formatMoney(c.totalDebt)}</span>`
+                                : `<span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full block">Em dia</span>`
+                            }
+                            <span class="text-[11px] text-slate-400 mt-1 block">${c.visits} atendimento(s)</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <button onclick="openClientHistory('${c.name.replace(/'/g, "\\'")}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 rounded-xl transition">
+                            Histórico
+                        </button>
+                        ${waUrl ? `
+                        <a href="${waUrl}" target="_blank" rel="noopener" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1">
+                            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                            WhatsApp
+                        </a>` : ''}
+                        <button onclick="openScheduleForClient('${c.name.replace(/'/g, "\\'")}')" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1">
+                            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                            Agendar
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // =========================================================================
+        // AÇÕES DO MODAL 0: CADASTRAR NOVA CLIENTE
+        // =========================================================================
+        function openNewClientModal() {
+            document.getElementById('form-new-client').reset();
+            document.getElementById('modal-client').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function createOrUpdateClientObject() {
+            const name = document.getElementById('cli-name').value.trim();
+            const phone = document.getElementById('cli-phone').value.trim();
+            const address = document.getElementById('cli-address').value.trim();
+            const notes = document.getElementById('cli-notes').value.trim();
+            if (!name) return null;
+
+            const idx = clientsDirectory.findIndex(c => c.name.trim().toLowerCase() === name.toLowerCase());
+            const record = { id: Date.now(), name, phone, address, notes };
+            if (idx >= 0) {
+                clientsDirectory[idx] = { ...clientsDirectory[idx], ...record };
+            } else {
+                clientsDirectory.push(record);
+            }
+            return record;
+        }
+
+        function saveNewClient(e) {
+            e.preventDefault();
+            const client = createOrUpdateClientObject();
+            if (!client) return;
+            closeModal('modal-client');
+            renderAll();
+            showToast(`Cliente ${client.name} salva com sucesso!`);
+        }
+
+        function saveClientAndSchedule() {
+            const form = document.getElementById('form-new-client');
+            if (!form.reportValidity()) return;
+            const client = createOrUpdateClientObject();
+            if (!client) return;
+            closeModal('modal-client');
+            renderAll();
+            openScheduleForClient(client.name);
+        }
+
+        // =========================================================================
+        // AÇÕES DO MODAL 1: NOVO AGENDAMENTO / ATENDIMENTO
+        // =========================================================================
+        function openNewAppointmentModal() {
+            document.getElementById('form-appointment').reset();
+            document.getElementById('inp-date').value = getTodayStr();
+            document.getElementById('inp-time').value = '14:00';
+            document.getElementById('existing-debt-alert').classList.add('hidden');
+            currentClientOldDebt = 0;
+            toggleStatusMode();
+            recalculateTotals();
+            document.getElementById('modal-new').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openScheduleForClient(clientName) {
+            openNewAppointmentModal();
+            document.getElementById('inp-client').value = clientName;
+            onClientInputChange(clientName);
+        }
+
+        function onClientInputChange(name) {
+            checkClientDebt(name);
+            const found = clientsDirectory.find(c => c.name.trim().toLowerCase() === (name || '').trim().toLowerCase());
+            if (found && found.address && !document.getElementById('inp-address').value) {
+                document.getElementById('inp-address').value = found.address;
+            }
+        }
+
+        function checkClientDebt(name) {
+            const clean = (name || '').trim().toLowerCase();
+            let debt = 0;
+            appointments.forEach(a => {
+                if (a.status === 'done' && a.client.trim().toLowerCase() === clean) {
+                    debt += Math.max(0, Number(a.total) - Number(a.paid));
+                }
+            });
+            currentClientOldDebt = debt;
+            const box = document.getElementById('existing-debt-alert');
+            if (debt > 0.009) {
+                document.getElementById('existing-debt-val').textContent = formatMoney(debt);
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+                document.getElementById('inp-include-old-debt').checked = false;
+            }
+            recalculateTotals();
+        }
+
+        function addServiceTag(tag) {
+            const inp = document.getElementById('inp-services');
+            const current = inp.value.trim();
+            if (!current) {
+                inp.value = tag;
+            } else if (!current.toLowerCase().includes(tag.toLowerCase())) {
+                inp.value = `${current} + ${tag}`;
+            }
+        }
+
+        function toggleStatusMode() {
+            const status = document.querySelector('input[name="app-status"]:checked')?.value || 'scheduled';
+            const btn = document.getElementById('btn-save-appointment');
+            if (status === 'scheduled') {
+                btn.textContent = 'Salvar Agendamento';
+                document.getElementById('calc-label').textContent = 'Saldo previsto no dia:';
+            } else {
+                btn.textContent = 'Salvar Atendimento Realizado';
+                document.getElementById('calc-label').textContent = 'Ficará como pendência:';
+            }
+            recalculateTotals();
+        }
+
+        function setZeroPaidNew() {
+            document.getElementById('inp-paid').value = '0';
+            recalculateTotals();
+        }
+
+        function recalculateTotals() {
+            const total = parseFloat(document.getElementById('inp-total').value) || 0;
+            const paid = parseFloat(document.getElementById('inp-paid').value) || 0;
+            const includeDebt = document.getElementById('inp-include-old-debt')?.checked;
+            const effectiveTotal = total + (includeDebt ? currentClientOldDebt : 0);
+            const remaining = Math.max(0, effectiveTotal - paid);
+            document.getElementById('calc-remaining').textContent = formatMoney(remaining);
+        }
+
+        function saveAppointment(e) {
+            e.preventDefault();
+            const status = document.querySelector('input[name="app-status"]:checked')?.value || 'scheduled';
+            const client = document.getElementById('inp-client').value.trim();
+            const date = document.getElementById('inp-date').value;
+            const time = document.getElementById('inp-time').value;
+            const address = document.getElementById('inp-address').value.trim();
+            const services = document.getElementById('inp-services').value.trim();
+            const total = parseFloat(document.getElementById('inp-total').value) || 0;
+            const paid = parseFloat(document.getElementById('inp-paid').value) || 0;
+            const method = document.getElementById('inp-method').value;
+            const notes = document.getElementById('inp-notes').value.trim();
+            const includeOldDebt = document.getElementById('inp-include-old-debt').checked;
+
+            // Garante que a cliente exista no diretório
+            if (!clientsDirectory.some(c => c.name.trim().toLowerCase() === client.toLowerCase())) {
+                clientsDirectory.push({ id: Date.now() - 1, name: client, phone: '', address, notes: '' });
+            }
+
+            // Se optou por somar dívida anterior nesta conta, zera os saldos antigos para não duplicar
+            let carriedDebt = 0;
+            if (includeOldDebt && currentClientOldDebt > 0) {
+                carriedDebt = currentClientOldDebt;
+                appointments.forEach(a => {
+                    if (a.status === 'done' && a.client.trim().toLowerCase() === client.toLowerCase()) {
+                        const rest = Math.max(0, Number(a.total) - Number(a.paid));
+                        if (rest > 0) {
+                            a.total = Number(a.paid);
+                            a.notes = (a.notes ? a.notes + ' | ' : '') + `Saldo transferido em ${formatDateBR(date)}`;
+                        }
+                    }
+                });
+            }
+
+            const finalTotal = total + carriedDebt;
+            const paymentsLog = [];
+            if (paid > 0) {
+                paymentsLog.push({
+                    date: date,
+                    amount: paid,
+                    method: method === 'A combinar' ? 'Pix' : method,
+                    note: status === 'scheduled' ? 'Sinal / Adiantamento' : services
+                });
+            }
+
+            appointments.push({
+                id: Date.now(),
+                status,
+                client,
+                date,
+                time,
+                address,
+                services: carriedDebt > 0 ? `${services} (+ Saldo anterior ${formatMoney(carriedDebt)})` : services,
+                total: finalTotal,
+                paid,
+                method,
+                notes,
+                paymentsLog
+            });
+
+            closeModal('modal-new');
+            renderAll();
+            showToast(status === 'scheduled' ? 'Agendamento salvo!' : 'Atendimento registrado!');
+        }
+
+        // =========================================================================
+        // AÇÕES DO MODAL 2: CONCLUIR AGENDAMENTO E LEMBRETE WHATSAPP
+        // =========================================================================
+        function copyReminderText(id) {
+            const app = appointments.find(a => a.id === id);
+            if (!app) return;
+            const text = `Olá ${app.client}! ✨ Passando para confirmar nosso atendimento de *${app.services}* no dia *${formatDateBR(app.date)} às ${app.time}*${app.address ? ` no endereço: ${app.address}` : ''}. Até lá! 💅💇‍♀️`;
+            copyTextSafe(text);
+        }
+
+        function openCompleteModal(id) {
+            const app = appointments.find(a => a.id === id);
+            if (!app) return;
+            document.getElementById('comp-id').value = app.id;
+            document.getElementById('comp-client-name').textContent = app.client;
+            document.getElementById('comp-services').value = app.services;
+            document.getElementById('comp-total').value = Number(app.total || 0).toFixed(2);
+            document.getElementById('comp-paid').value = Number(app.total || 0).toFixed(2);
+            document.getElementById('comp-method').value = app.method === 'A combinar' ? 'Pix' : (app.method || 'Pix');
+            updateCompletePreview();
+            document.getElementById('modal-complete').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function setZeroPaidComplete() {
+            document.getElementById('comp-paid').value = '0';
+            updateCompletePreview();
+        }
+
+        function updateCompletePreview() {
+            const total = parseFloat(document.getElementById('comp-total').value) || 0;
+            const paid = parseFloat(document.getElementById('comp-paid').value) || 0;
+            const rest = Math.max(0, total - paid);
+            document.getElementById('comp-remaining').textContent = formatMoney(rest);
+        }
+
+        function confirmCompletion(e) {
+            e.preventDefault();
+            const id = Number(document.getElementById('comp-id').value);
+            const app = appointments.find(a => a.id === id);
+            if (!app) return;
+
+            const services = document.getElementById('comp-services').value.trim();
+            const total = parseFloat(document.getElementById('comp-total').value) || 0;
+            const paidNow = parseFloat(document.getElementById('comp-paid').value) || 0;
+            const method = document.getElementById('comp-method').value;
+
+            const previousPaid = Number(app.paid || 0);
+            const additionalPaid = Math.max(0, paidNow - previousPaid);
+
+            app.status = 'done';
+            app.services = services;
+            app.total = total;
+            app.paid = paidNow;
+            app.method = method;
+            if (!app.paymentsLog) app.paymentsLog = [];
+
+            if (additionalPaid > 0) {
+                app.paymentsLog.push({
+                    date: getTodayStr(),
+                    amount: additionalPaid,
+                    method: method === 'A combinar' ? 'Pix' : method,
+                    note: services
+                });
+            } else if (paidNow > 0 && app.paymentsLog.length === 0) {
+                app.paymentsLog.push({
+                    date: getTodayStr(),
+                    amount: paidNow,
+                    method: method === 'A combinar' ? 'Pix' : method,
+                    note: services
+                });
+            }
+
+            closeModal('modal-complete');
+            renderAll();
+            showToast('Atendimento concluído e lançado!');
+        }
+
+        // =========================================================================
+        // AÇÕES DO MODAL 3: ABATER VALOR / QUITAR DÍVIDA
+        // =========================================================================
+        function openAbateModal(clientName) {
+            let totalDebt = 0;
+            appointments.forEach(a => {
+                if (a.status === 'done' && a.client.trim().toLowerCase() === clientName.trim().toLowerCase()) {
+                    totalDebt += Math.max(0, Number(a.total) - Number(a.paid));
+                }
+            });
+            currentAbateTotalDebt = totalDebt;
+            document.getElementById('abate-client-hidden').value = clientName;
+            document.getElementById('abate-client-name').textContent = clientName;
+            document.getElementById('abate-current-debt').textContent = formatMoney(totalDebt);
+            document.getElementById('abate-amount').value = '';
+            document.getElementById('abate-date').value = getTodayStr();
+            document.getElementById('abate-remaining-preview').textContent = formatMoney(totalDebt);
+            document.getElementById('modal-abate').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function fillFullDebt() {
+            document.getElementById('abate-amount').value = currentAbateTotalDebt.toFixed(2);
+            updateAbatePreview();
+        }
+
+        function updateAbatePreview() {
+            const val = parseFloat(document.getElementById('abate-amount').value) || 0;
+            const rem = Math.max(0, currentAbateTotalDebt - val);
+            document.getElementById('abate-remaining-preview').textContent = formatMoney(rem);
+        }
+
+        function confirmAbatement(e) {
+            e.preventDefault();
+            const clientName = document.getElementById('abate-client-hidden').value.trim();
+            let amountLeft = parseFloat(document.getElementById('abate-amount').value) || 0;
+            const method = document.getElementById('abate-method').value;
+            const date = document.getElementById('abate-date').value;
+
+            if (amountLeft <= 0) return;
+
+            const clientApps = appointments
+                .filter(a => a.status === 'done' && a.client.trim().toLowerCase() === clientName.toLowerCase())
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            clientApps.forEach(a => {
+                if (amountLeft <= 0.009) return;
+                const debt = Math.max(0, Number(a.total) - Number(a.paid));
+                if (debt > 0.009) {
+                    const payThis = Math.min(debt, amountLeft);
+                    a.paid = Number(a.paid) + payThis;
+                    amountLeft -= payThis;
+                    if (!a.paymentsLog) a.paymentsLog = [];
+                    a.paymentsLog.push({
+                        date,
+                        amount: payThis,
+                        method,
+                        note: `Abatimento (${a.services})`
+                    });
+                }
+            });
+
+            closeModal('modal-abate');
+            renderAll();
+            showToast('Abatimento registrado com sucesso!');
+        }
+
+        // =========================================================================
+        // AÇÕES DO MODAL 4 E 5: HISTÓRICO, DÍVIDA MANUAL E EXCLUSÃO
+        // =========================================================================
+        function openClientHistory(clientName) {
+            const list = appointments
+                .filter(a => a.client.trim().toLowerCase() === clientName.trim().toLowerCase())
+                .sort((a, b) => b.date.localeCompare(a.date));
+
+            let totalSpent = 0;
+            let totalDebt = 0;
+            list.forEach(a => {
+                if (a.status === 'done') {
+                    totalSpent += Number(a.paid || 0);
+                    totalDebt += Math.max(0, Number(a.total) - Number(a.paid));
+                }
+            });
+
+            document.getElementById('hist-client-name').textContent = clientName;
+            document.getElementById('hist-client-summary').textContent = `Já pago: ${formatMoney(totalSpent)} • Pendente: ${formatMoney(totalDebt)}`;
+
+            const timeline = document.getElementById('hist-timeline');
+            if (list.length === 0) {
+                timeline.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Nenhum atendimento registrado para esta cliente.</p>`;
+            } else {
+                timeline.innerHTML = list.map(a => {
+                    const rest = Math.max(0, Number(a.total) - Number(a.paid));
+                    return `
+                    <div class="bg-slate-50 border border-slate-200/80 p-3 rounded-2xl text-xs space-y-1">
+                        <div class="flex justify-between font-bold text-slate-700">
+                            <span>${formatDateBR(a.date)} ${a.time ? '• ' + a.time : ''}</span>
+                            <span>${formatMoney(a.total)}</span>
+                        </div>
+                        <p class="text-slate-600 font-medium">${a.services}</p>
+                        <div class="flex justify-between text-[11px] pt-1 border-t border-slate-200/60">
+                            <span class="text-emerald-700 font-semibold">Pago: ${formatMoney(a.paid)}</span>
+                            ${a.status === 'scheduled'
+                                ? `<span class="text-brand-600 font-bold">Agendado</span>`
+                                : (rest > 0.009
+                                    ? `<span class="text-amber-700 font-bold">Falta: ${formatMoney(rest)}</span>`
+                                    : `<span class="text-slate-400">Quitado</span>`)
+                            }
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+
+            document.getElementById('modal-history').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openManualDebtModal() {
+            document.getElementById('debt-client').value = '';
+            document.getElementById('debt-reason').value = '';
+            document.getElementById('debt-amount').value = '';
+            document.getElementById('debt-date').value = getTodayStr();
+            document.getElementById('modal-manual-debt').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function saveManualDebt(e) {
+            e.preventDefault();
+            const client = document.getElementById('debt-client').value.trim();
+            const reason = document.getElementById('debt-reason').value.trim();
+            const amount = parseFloat(document.getElementById('debt-amount').value) || 0;
+            const date = document.getElementById('debt-date').value;
+
+            if (!client || amount <= 0) return;
+
+            if (!clientsDirectory.some(c => c.name.trim().toLowerCase() === client.toLowerCase())) {
+                clientsDirectory.push({ id: Date.now() - 1, name: client, phone: '', address: '', notes: '' });
+            }
+
+            appointments.push({
+                id: Date.now(),
+                status: 'done',
+                client,
+                date,
+                time: '00:00',
+                address: '',
+                services: reason,
+                total: amount,
+                paid: 0,
+                method: 'A combinar',
+                notes: 'Pendência lançada manualmente',
+                paymentsLog: []
+            });
+
+            closeModal('modal-manual-debt');
+            renderAll();
+            showToast('Pendência adicionada na conta da cliente!');
+        }
+
+        function deleteAppointment(id) {
+            appointments = appointments.filter(a => a.id !== id);
+            renderAll();
+            showToast('Registro excluído.');
+        }
+
+        // =========================================================================
+        // REGISTRO DO SERVICE WORKER E INSTALAÇÃO PWA NO TELEMÓVEL
+        // =========================================================================
+        let deferredPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const btn = document.getElementById('btn-install-app');
+            if (btn) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            }
+        });
+
+        async function installPWA() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('btn-install-app').classList.add('hidden');
+                showToast('App instalado no telemóvel!');
+            }
+            deferredPrompt = null;
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {
+                    // Ignora erro caso esteja aberto localmente sem servidor HTTP/HTTPS
+                });
+            });
+        }
+
+        // Inicializa a interface
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
